@@ -1,0 +1,6 @@
+{
+  "name": "BUSEM Room Booking",
+  "description": "ระบบจองห้องเรียนและห้องประชุม คณะการสร้างเจ้าของธุรกิจและการบริหารกิจการ (BUSEM) — Module 1 UI Prototype",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

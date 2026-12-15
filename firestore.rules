@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedBusemUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email.lower().matches('^[^@]+@bu\\.ac\\.th$')
+          || request.auth.token.email.lower().matches('^[^@]+@bu\\.net$')
+        );
+    }
+
+    function isAdmin() {
+      return isVerifiedBusemUser()
+        && request.auth.token.email.lower() == 'pimchanok.ch@bu.ac.th';
+    }
+
+    function isAllowedRoomId(roomId) {
+      return roomId in [
+        'bce_a2_101',
+        'consult_1',
+        'consult_2',
+        'consult_3',
+        'meeting_room_3f'
+      ];
+    }
+
+    function isAllowedSlotId(slotId) {
+      return slotId in ['morning', 'afternoon'];
+    }
+
+    function isValidBookingDate(dateStr) {
+      return dateStr is string
+        && dateStr.size() == 10
+        && dateStr.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && timestamp.date(
+          int(dateStr.split('-')[0]),
+          int(dateStr.split('-')[1]),
+          int(dateStr.split('-')[2])
+        ).dayOfWeek() != 7;
+    }
+
+    function isValidOptionalPurpose(data) {
+      return !('purpose' in data)
+        || (data.purpose is string && data.purpose.size() <= 200);
+    }
+
+    function isValidOptionalParticipantCount(data) {
+      return !('participantCount' in data)
+        || (
+          data.participantCount is int
+          && data.participantCount >= 1
+          && data.participantCount <= 500
+        );
+    }
+
+    function isValidBooking(data, bookingId) {
+      return data.keys().hasAll([
+          'roomId',
+          'roomName',
+          'bookingDate',
+          'slotId',
+          'slotLabel',
+          'slotTimeRange',
+          'ownerUid',
+          'ownerName',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId',
+          'roomName',
+          'bookingDate',
+          'slotId',
+          'slotLabel',
+          'slotTimeRange',
+          'purpose',
+          'participantCount',
+          'ownerUid',
+          'ownerName',
+          'createdAt'
+        ])
+        && isAllowedRoomId(data.roomId)
+        && data.roomName is string
+        && data.roomName.size() >= 1
+        && data.roomName.size() <= 100
+        && isValidBookingDate(data.bookingDate)
+        && isAllowedSlotId(data.slotId)
+        && data.slotLabel is string
+        && data.slotLabel.size() >= 1
+        && data.slotLabel.size() <= 50
+        && data.slotTimeRange is string
+        && data.slotTimeRange.size() >= 1
+        && data.slotTimeRange.size() <= 50
+        && bookingId == data.roomId + '_' + data.bookingDate + '_' + data.slotId
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid == request.auth.uid
+        && data.ownerName is string
+        && data.ownerName.size() >= 1
+        && data.ownerName.size() <= 120
+        && data.createdAt == request.time
+        && isValidOptionalPurpose(data)
+        && isValidOptionalParticipantCount(data);
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isVerifiedBusemUser() && isValidId(bookingId);
+
+      allow list: if isVerifiedBusemUser()
+        && existing().bookingDate is string
+        && existing().roomId is string;
+
+      allow create: if isVerifiedBusemUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming(), bookingId);
+
+      // Bookings are immutable; users cancel and rebook instead of editing
+      allow update: if false;
+
+      allow delete: if isVerifiedBusemUser()
+        && isValidId(bookingId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+  }
+}

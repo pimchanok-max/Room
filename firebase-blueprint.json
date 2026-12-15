@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "Booking": {
+      "title": "Booking",
+      "description": "A room booking record for one room, calendar date (YYYY-MM-DD), and slot (morning or afternoon).",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "description": "Stable identifier for one of the five BUSEM rooms.",
+          "enum": [
+            "bce_a2_101",
+            "consult_1",
+            "consult_2",
+            "consult_3",
+            "meeting_room_3f"
+          ]
+        },
+        "roomName": {
+          "type": "string",
+          "description": "Display name of the booked room.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "bookingDate": {
+          "type": "string",
+          "description": "Gregorian calendar date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "slotId": {
+          "type": "string",
+          "description": "Time slot identifier.",
+          "enum": [
+            "morning",
+            "afternoon"
+          ]
+        },
+        "slotLabel": {
+          "type": "string",
+          "description": "Thai label for the booking slot.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "slotTimeRange": {
+          "type": "string",
+          "description": "Time range string for the slot.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "purpose": {
+          "type": "string",
+          "description": "Optional booking purpose.",
+          "maxLength": 200
+        },
+        "participantCount": {
+          "type": "integer",
+          "description": "Optional positive whole number of participants."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the booking creator.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the booking creator.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp set on creation."
+        }
+      },
+      "required": [
+        "roomId",
+        "roomName",
+        "bookingDate",
+        "slotId",
+        "slotLabel",
+        "slotTimeRange",
+        "ownerUid",
+        "ownerName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": {
+        "$ref": "#/entities/Booking"
+      },
+      "description": "Room bookings keyed deterministically as {roomId}_{YYYY-MM-DD}_{slotId}."
+    }
+  }
+}
